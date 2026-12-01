@@ -1,25 +1,14 @@
 function initVal() {
     return new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.textContent = `
-            (() => {
-                const start = Date.now();
-                const poll = () => {
-                    try {
-                        if (typeof t !== 'undefined' && t && t.p && t.l) {
-                            window.postMessage({ type: 'FROM_PAGE', paraules: t.p, lletres: t.l }, '*');
-                        } else if (Date.now() - start < 10000) {
-                            setTimeout(poll, 100);
-                        } else {
-                            window.postMessage({ type: 'FROM_PAGE', error: 't not found' }, '*');
-                        }
-                    } catch (error) {
-                        window.postMessage({ type: 'FROM_PAGE', error: error.message }, '*');
-                    }
-                };
-                poll();
-            })();
-        `;
+        script.src = chrome.runtime.getURL('page.js');
+        script.onload = () => script.remove();
+        script.onerror = () => {
+            script.remove();
+            window.removeEventListener('message', onMessage);
+            clearTimeout(timer);
+            reject(new Error('Could not load page.js'));
+        };
 
         const onMessage = (event) => {
             if (event.source !== window || event.data?.type !== 'FROM_PAGE') return;
@@ -36,9 +25,8 @@ function initVal() {
             reject(new Error('Timeout: no response from page'));
         }, 12000);
 
-        window.addEventListener('message', onMessage);   // listen before injecting
+        window.addEventListener('message', onMessage);
         document.documentElement.appendChild(script);
-        script.remove();
     });
 }
 
@@ -221,7 +209,7 @@ function updateQuadrats() { renderCountList('quadrats', countByLength(isQuadrat)
 function updateSubconjunts() {
     const subcElement = document.getElementById('subconjunts');
     if (subcElement) {
-        subcElement.textContent = '';  // Clear content
+        subcElement.textContent = '';
         subcElement.appendChild(Object.assign(document.createElement('b'), { className: 'pistes', textContent: 'Subconjunts:' }));
         subcElement.appendChild(document.createTextNode(findSubconjunts()));
     }
